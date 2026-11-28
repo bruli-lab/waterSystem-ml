@@ -1,0 +1,1318 @@
+{
+  "annotations": {
+    "list": [
+      {
+        "builtIn": 1,
+        "datasource": {
+          "type": "grafana",
+          "uid": "-- Grafana --"
+        },
+        "enable": true,
+        "hide": true,
+        "iconColor": "rgba(0, 211, 255, 1)",
+        "name": "Annotations & Alerts",
+        "type": "dashboard"
+      },
+      {
+        "datasource": {
+          "type": "influxdb",
+          "uid": "dfg2i6c4n4yrke"
+        },
+        "enable": true,
+        "hide": false,
+        "iconColor": "blue",
+        "name": "Waterings",
+        "target": {
+          "refId": "Anno",
+          "query": "from(bucket: \"bonsai-data\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"logs\")\n  |> filter(fn: (r) => r._field == \"seconds\")\n  |> map(fn: (r) => ({_time: r._time, text: \"💧 \" + r.zone + \": \" + string(v: r._value) + \" s\", tags: r.zone}))\n  |> group()"
+        }
+      },
+      {
+        "datasource": {
+          "type": "influxdb",
+          "uid": "dfg2i6c4n4yrke"
+        },
+        "enable": true,
+        "hide": false,
+        "iconColor": "purple",
+        "name": "Model trainings",
+        "target": {
+          "refId": "Anno",
+          "query": "from(bucket: \"bonsai-data\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"model_training\")\n  |> filter(fn: (r) => r._field == \"trained\")\n  |> map(fn: (r) => ({_time: r._time, text: \"🧠 Training \" + r.model, tags: r.model}))\n  |> group()"
+        }
+      }
+    ]
+  },
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 1,
+  "id": null,
+  "uid": "watersystem-now",
+  "title": "Bonsais – Now",
+  "links": [
+    {
+      "asDropdown": false,
+      "icon": "external link",
+      "includeVars": false,
+      "keepTime": false,
+      "tags": [
+        "watersystem"
+      ],
+      "targetBlank": false,
+      "title": "Watersystem",
+      "type": "dashboards"
+    }
+  ],
+  "panels": [
+    {
+      "type": "row",
+      "title": "Weather",
+      "collapsed": false,
+      "id": 1,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
+      "panels": []
+    },
+    {
+      "type": "stat",
+      "title": "Open-Meteo now",
+      "id": 2,
+      "datasource": {
+        "type": "influxdb",
+        "uid": "dfg2i6c4n4yrke"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 1,
+        "w": 4,
+        "h": 5
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "influxdb",
+            "uid": "dfg2i6c4n4yrke"
+          },
+          "query": "from(bucket: \"bonsai-data\")\n  |> range(start: -90m, stop: now())\n  |> filter(fn: (r) => r._measurement == \"forecast_v2\")\n  |> filter(fn: (r) => r._field == \"temperature\")\n  |> last()",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              },
+              {
+                "color": "purple",
+                "value": 5
+              },
+              {
+                "color": "green",
+                "value": 10
+              },
+              {
+                "color": "#EAB839",
+                "value": 25
+              },
+              {
+                "color": "orange",
+                "value": 28
+              },
+              {
+                "color": "red",
+                "value": 35
+              }
+            ]
+          },
+          "unit": "celsius"
+        },
+        "overrides": []
+      },
+      "pluginVersion": "11.3.1",
+      "description": "Real outdoor temperature (Open-Meteo, hourly).",
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "textMode": "value",
+        "wideLayout": true,
+        "showPercentChange": false,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Cabinet (BME280)",
+      "id": 3,
+      "datasource": {
+        "type": "influxdb",
+        "uid": "dfg2i6c4n4yrke"
+      },
+      "gridPos": {
+        "x": 4,
+        "y": 1,
+        "w": 4,
+        "h": 5
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "influxdb",
+            "uid": "dfg2i6c4n4yrke"
+          },
+          "query": "from(bucket: \"bonsai-data\")\n  |> range(start: -2h, stop: now())\n  |> filter(fn: (r) => r._measurement == \"weather\")\n  |> filter(fn: (r) => r._field == \"temperature\")\n  |> last()",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "unit": "celsius"
+        },
+        "overrides": []
+      },
+      "pluginVersion": "11.3.1",
+      "description": "Raspberry sensor inside the cabinet: reads ~7 °C above the real temperature.",
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "textMode": "value",
+        "wideLayout": true,
+        "showPercentChange": false,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Max tomorrow",
+      "id": 4,
+      "datasource": {
+        "type": "influxdb",
+        "uid": "dfg2i6c4n4yrke"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 1,
+        "w": 4,
+        "h": 5
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "influxdb",
+            "uid": "dfg2i6c4n4yrke"
+          },
+          "query": "import \"date\"\nimport \"timezone\"\n\noption location = timezone.location(name: \"Europe/Madrid\")\n\nfrom(bucket: \"bonsai-data\")\n  |> range(start: date.add(d: 1d, to: today()), stop: date.add(d: 2d, to: today()))\n  |> filter(fn: (r) => r._measurement == \"forecast_v2\")\n  |> filter(fn: (r) => r._field == \"temperature\")\n  |> max()",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              },
+              {
+                "color": "purple",
+                "value": 5
+              },
+              {
+                "color": "green",
+                "value": 10
+              },
+              {
+                "color": "#EAB839",
+                "value": 25
+              },
+              {
+                "color": "orange",
+                "value": 28
+              },
+              {
+                "color": "red",
+                "value": 35
+              }
+            ]
+          },
+          "unit": "celsius"
+        },
+        "overrides": []
+      },
+      "pluginVersion": "11.3.1",
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "textMode": "value",
+        "wideLayout": true,
+        "showPercentChange": false,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Rain probability next 24 h",
+      "id": 5,
+      "datasource": {
+        "type": "influxdb",
+        "uid": "dfg2i6c4n4yrke"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 1,
+        "w": 4,
+        "h": 5
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "influxdb",
+            "uid": "dfg2i6c4n4yrke"
+          },
+          "query": "from(bucket: \"bonsai-data\")\n  |> range(start: now(), stop: 24h)\n  |> filter(fn: (r) => r._measurement == \"forecast_v2\")\n  |> filter(fn: (r) => r._field == \"precipitation_probability\")\n  |> max()",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              },
+              {
+                "color": "light-blue",
+                "value": 30
+              },
+              {
+                "color": "blue",
+                "value": 60
+              }
+            ]
+          },
+          "unit": "percent"
+        },
+        "overrides": []
+      },
+      "pluginVersion": "11.3.1",
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "textMode": "value",
+        "wideLayout": true,
+        "showPercentChange": false,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Raining now",
+      "id": 6,
+      "datasource": {
+        "type": "influxdb",
+        "uid": "dfg2i6c4n4yrke"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 1,
+        "w": 4,
+        "h": 5
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "influxdb",
+            "uid": "dfg2i6c4n4yrke"
+          },
+          "query": "from(bucket: \"bonsai-data\")\n  |> range(start: -2h, stop: now())\n  |> filter(fn: (r) => r._measurement == \"weather\")\n  |> filter(fn: (r) => r._field == \"is_raining\")\n  |> last()\n  |> map(fn: (r) => ({r with _value: if r._value then 1 else 0}))",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "1": {
+                  "color": "dark-blue",
+                  "index": 0,
+                  "text": "Raining 🌧️"
+                },
+                "0": {
+                  "color": "green",
+                  "index": 1,
+                  "text": "Dry"
+                }
+              }
+            }
+          ],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "pluginVersion": "11.3.1",
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "textMode": "value",
+        "wideLayout": true,
+        "showPercentChange": false,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Drying factor now",
+      "id": 7,
+      "datasource": {
+        "type": "influxdb",
+        "uid": "dfg2i6c4n4yrke"
+      },
+      "gridPos": {
+        "x": 20,
+        "y": 1,
+        "w": 4,
+        "h": 5
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "influxdb",
+            "uid": "dfg2i6c4n4yrke"
+          },
+          "query": "from(bucket: \"bonsai-data\")\n  |> range(start: -90m, stop: now())\n  |> filter(fn: (r) => r._measurement == \"forecast_v2\")\n  |> filter(fn: (r) => r._field == \"drying_factor\")\n  |> last()",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [
+            {
+              "type": "range",
+              "options": {
+                "from": 0,
+                "to": 0.2,
+                "result": {
+                  "color": "green",
+                  "index": 0,
+                  "text": "💧 Very low"
+                }
+              }
+            },
+            {
+              "type": "range",
+              "options": {
+                "from": 0.2,
+                "to": 0.4,
+                "result": {
+                  "color": "green",
+                  "index": 1,
+                  "text": "🌿 Low"
+                }
+              }
+            },
+            {
+              "type": "range",
+              "options": {
+                "from": 0.4,
+                "to": 0.6,
+                "result": {
+                  "color": "yellow",
+                  "index": 2,
+                  "text": "🌤️ Normal"
+                }
+              }
+            },
+            {
+              "type": "range",
+              "options": {
+                "from": 0.6,
+                "to": 0.8,
+                "result": {
+                  "color": "orange",
+                  "index": 3,
+                  "text": "☀️ High"
+                }
+              }
+            },
+            {
+              "type": "range",
+              "options": {
+                "from": 0.8,
+                "to": 1,
+                "result": {
+                  "color": "red",
+                  "index": 4,
+                  "text": "🔥 Very high"
+                }
+              }
+            }
+          ],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 0.4
+              },
+              {
+                "color": "orange",
+                "value": 0.6
+              },
+              {
+                "color": "red",
+                "value": 0.8
+              }
+            ]
+          },
+          "unit": "percentunit"
+        },
+        "overrides": []
+      },
+      "pluginVersion": "11.3.1",
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "textMode": "value",
+        "wideLayout": true,
+        "showPercentChange": false,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "type": "row",
+      "title": "Bonsai ${zone}",
+      "collapsed": false,
+      "id": 8,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 6
+      },
+      "panels": [],
+      "repeat": "zone"
+    },
+    {
+      "type": "stat",
+      "title": "Soil moisture",
+      "id": 9,
+      "datasource": {
+        "type": "influxdb",
+        "uid": "dfg2i6c4n4yrke"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 7,
+        "w": 5,
+        "h": 5
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "influxdb",
+            "uid": "dfg2i6c4n4yrke"
+          },
+          "query": "v40 = if \"${zone}\" == \"big\" then 1.472 else 1.801\nv100 = if \"${zone}\" == \"big\" then 1.3 else 1.35\n\nfrom(bucket: \"bonsai-data\")\n  |> range(start: -6h)\n  |> filter(fn: (r) => r._measurement == \"sensor.bonsai_${zone}_bonsai_${zone}_soil_moisture_voltage\")\n  |> filter(fn: (r) => r._field == \"value\")\n  |> filter(fn: (r) => r._value >= 0.5 and r._value <= 3.3)\n  |> map(fn: (r) => ({r with _value: 100.0 - (r._value - v100) * 60.0 / (v40 - v100)}))\n  |> aggregateWindow(every: 10m, fn: mean, createEmpty: false)",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "purple",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": -30
+              },
+              {
+                "color": "orange",
+                "value": 15
+              },
+              {
+                "color": "yellow",
+                "value": 40
+              },
+              {
+                "color": "green",
+                "value": 60
+              },
+              {
+                "color": "blue",
+                "value": 100
+              }
+            ]
+          },
+          "unit": "percent",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "pluginVersion": "11.3.1",
+      "description": "Calibrated from the voltage exactly as the ML model does (manifests/zones.json). <40 % waters without model, 40–60 % the model decides, >60 % no watering, <−30 % suspicious reading.",
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "textMode": "value",
+        "wideLayout": true,
+        "showPercentChange": false,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Min today",
+      "id": 10,
+      "datasource": {
+        "type": "influxdb",
+        "uid": "dfg2i6c4n4yrke"
+      },
+      "gridPos": {
+        "x": 5,
+        "y": 7,
+        "w": 3,
+        "h": 5
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "influxdb",
+            "uid": "dfg2i6c4n4yrke"
+          },
+          "query": "import \"timezone\"\n\noption location = timezone.location(name: \"Europe/Madrid\")\n\nv40 = if \"${zone}\" == \"big\" then 1.472 else 1.801\nv100 = if \"${zone}\" == \"big\" then 1.3 else 1.35\n\nfrom(bucket: \"bonsai-data\")\n  |> range(start: today())\n  |> filter(fn: (r) => r._measurement == \"sensor.bonsai_${zone}_bonsai_${zone}_soil_moisture_voltage\")\n  |> filter(fn: (r) => r._field == \"value\")\n  |> filter(fn: (r) => r._value >= 0.5 and r._value <= 3.3)\n  |> map(fn: (r) => ({r with _value: 100.0 - (r._value - v100) * 60.0 / (v40 - v100)}))\n  |> min()",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "purple",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": -30
+              },
+              {
+                "color": "orange",
+                "value": 15
+              },
+              {
+                "color": "yellow",
+                "value": 40
+              },
+              {
+                "color": "green",
+                "value": 60
+              },
+              {
+                "color": "blue",
+                "value": 100
+              }
+            ]
+          },
+          "unit": "percent",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "pluginVersion": "11.3.1",
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "textMode": "value",
+        "wideLayout": true,
+        "showPercentChange": false,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Last valid reading",
+      "id": 11,
+      "datasource": {
+        "type": "influxdb",
+        "uid": "dfg2i6c4n4yrke"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 7,
+        "w": 3,
+        "h": 5
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "influxdb",
+            "uid": "dfg2i6c4n4yrke"
+          },
+          "query": "v40 = if \"${zone}\" == \"big\" then 1.472 else 1.801\nv100 = if \"${zone}\" == \"big\" then 1.3 else 1.35\n\nfrom(bucket: \"bonsai-data\")\n  |> range(start: -24h)\n  |> filter(fn: (r) => r._measurement == \"sensor.bonsai_${zone}_bonsai_${zone}_soil_moisture_voltage\")\n  |> filter(fn: (r) => r._field == \"value\")\n  |> filter(fn: (r) => r._value >= 0.5 and r._value <= 3.3)\n  |> map(fn: (r) => ({r with _value: 100.0 - (r._value - v100) * 60.0 / (v40 - v100)}))\n  |> last()\n  |> map(fn: (r) => ({_time: r._time, _value: float(v: uint(v: now()) - uint(v: r._time)) / 1000000000.0}))",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1200
+              },
+              {
+                "color": "red",
+                "value": 2400
+              }
+            ]
+          },
+          "unit": "dtdurations",
+          "noValue": "Down > 24 h"
+        },
+        "overrides": []
+      },
+      "pluginVersion": "11.3.1",
+      "description": "Without a valid reading in 40 min the zone falls into soil_measure_unavailable.",
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "textMode": "value",
+        "wideLayout": true,
+        "showPercentChange": false,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Soil temperature",
+      "id": 12,
+      "datasource": {
+        "type": "influxdb",
+        "uid": "dfg2i6c4n4yrke"
+      },
+      "gridPos": {
+        "x": 11,
+        "y": 7,
+        "w": 3,
+        "h": 5
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "influxdb",
+            "uid": "dfg2i6c4n4yrke"
+          },
+          "query": "from(bucket: \"bonsai-data\")\n  |> range(start: -1h)\n  |> filter(fn: (r) => r._measurement == \"sensor.bonsai_${zone}_bonsai_${zone}_soil_temperature\")\n  |> filter(fn: (r) => r._field == \"value\")\n  |> last()",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "purple",
+                "value": null
+              },
+              {
+                "color": "blue",
+                "value": 5
+              },
+              {
+                "color": "green",
+                "value": 10
+              },
+              {
+                "color": "#EAB839",
+                "value": 15
+              },
+              {
+                "color": "orange",
+                "value": 25
+              },
+              {
+                "color": "red",
+                "value": 30
+              }
+            ]
+          },
+          "unit": "celsius"
+        },
+        "overrides": []
+      },
+      "pluginVersion": "11.3.1",
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "textMode": "value",
+        "wideLayout": true,
+        "showPercentChange": false,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Root activity",
+      "id": 13,
+      "datasource": {
+        "type": "influxdb",
+        "uid": "dfg2i6c4n4yrke"
+      },
+      "gridPos": {
+        "x": 14,
+        "y": 7,
+        "w": 3,
+        "h": 5
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "influxdb",
+            "uid": "dfg2i6c4n4yrke"
+          },
+          "query": "from(bucket: \"bonsai-data\")\n  |> range(start: -1h)\n  |> filter(fn: (r) => r._measurement == \"sensor.bonsai_${zone}_bonsai_${zone}_soil_temperature\")\n  |> filter(fn: (r) => r._field == \"value\")\n  |> last()\n  |> map(fn: (r) => ({r with _value:\n      if r._value < 5.0 then 0\n      else if r._value < 10.0 then 1\n      else if r._value <= 25.0 then 2\n      else if r._value <= 30.0 then 3\n      else 4\n  }))",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "color": "dark-blue",
+                  "index": 0,
+                  "text": "Inactive ❄️"
+                },
+                "1": {
+                  "color": "yellow",
+                  "index": 1,
+                  "text": "Low activity 🌱"
+                },
+                "2": {
+                  "color": "dark-green",
+                  "index": 2,
+                  "text": "Active 🌿"
+                },
+                "3": {
+                  "color": "orange",
+                  "index": 3,
+                  "text": "Moderate stress 🥵"
+                },
+                "4": {
+                  "color": "red",
+                  "index": 4,
+                  "text": "Stress 🔥"
+                }
+              }
+            }
+          ],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "pluginVersion": "11.3.1",
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "textMode": "value",
+        "wideLayout": true,
+        "showPercentChange": false,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Last watering",
+      "id": 14,
+      "datasource": {
+        "type": "influxdb",
+        "uid": "dfg2i6c4n4yrke"
+      },
+      "gridPos": {
+        "x": 17,
+        "y": 7,
+        "w": 4,
+        "h": 5
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "influxdb",
+            "uid": "dfg2i6c4n4yrke"
+          },
+          "query": "from(bucket: \"bonsai-data\")\n  |> range(start: -7d)\n  |> filter(fn: (r) => r._measurement == \"logs\")\n  |> filter(fn: (r) => r._field == \"seconds\")\n  |> filter(fn: (r) => r.zone == \"${zone:text}\")\n  |> last()\n  |> map(fn: (r) => ({_time: r._time, _value: float(v: uint(v: now()) - uint(v: r._time)) / 1000000000.0}))",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "influxdb",
+            "uid": "dfg2i6c4n4yrke"
+          },
+          "query": "from(bucket: \"bonsai-data\")\n  |> range(start: -7d)\n  |> filter(fn: (r) => r._measurement == \"logs\")\n  |> filter(fn: (r) => r._field == \"seconds\")\n  |> filter(fn: (r) => r.zone == \"${zone:text}\")\n  |> last()\n  |> map(fn: (r) => ({_time: r._time, _value: r._value}))",
+          "refId": "B"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "unit": "dtdurations",
+          "noValue": "None in 7 days"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "A"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Ago"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "B"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Seconds"
+              },
+              {
+                "id": "unit",
+                "value": "s"
+              }
+            ]
+          }
+        ]
+      },
+      "pluginVersion": "11.3.1",
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "textMode": "value_and_name",
+        "wideLayout": true,
+        "showPercentChange": false,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Last skip",
+      "id": 15,
+      "datasource": {
+        "type": "influxdb",
+        "uid": "dfg2i6c4n4yrke"
+      },
+      "gridPos": {
+        "x": 21,
+        "y": 7,
+        "w": 3,
+        "h": 5
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "influxdb",
+            "uid": "dfg2i6c4n4yrke"
+          },
+          "query": "from(bucket: \"bonsai-data\")\n  |> range(start: -24h)\n  |> filter(fn: (r) => r._measurement == \"watering_skipped\")\n  |> filter(fn: (r) => r._field == \"count\")\n  |> filter(fn: (r) => r.zone == \"${zone:text}\")\n  |> group()\n  |> sort(columns: [\"_time\"])\n  |> last()\n  |> map(fn: (r) => ({_time: r._time, reason: r.reason}))",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "noValue": "—"
+        },
+        "overrides": []
+      },
+      "pluginVersion": "11.3.1",
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "textMode": "value",
+        "wideLayout": true,
+        "showPercentChange": false,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/^reason$/",
+          "values": false
+        }
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Soil moisture (24 h)",
+      "id": 16,
+      "datasource": {
+        "type": "influxdb",
+        "uid": "dfg2i6c4n4yrke"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 12,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "influxdb",
+            "uid": "dfg2i6c4n4yrke"
+          },
+          "query": "v40 = if \"${zone}\" == \"big\" then 1.472 else 1.801\nv100 = if \"${zone}\" == \"big\" then 1.3 else 1.35\n\nfrom(bucket: \"bonsai-data\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"sensor.bonsai_${zone}_bonsai_${zone}_soil_moisture_voltage\")\n  |> filter(fn: (r) => r._field == \"value\")\n  |> filter(fn: (r) => r._value >= 0.5 and r._value <= 3.3)\n  |> map(fn: (r) => ({r with _value: 100.0 - (r._value - v100) * 60.0 / (v40 - v100)}))\n  |> aggregateWindow(every: v.windowPeriod, fn: mean, createEmpty: false)",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "transparent",
+                "value": 40
+              },
+              {
+                "color": "green",
+                "value": 60
+              }
+            ]
+          },
+          "unit": "percent",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "gradientMode": "none",
+            "lineInterpolation": "smooth",
+            "pointSize": 5,
+            "showPoints": "never",
+            "spanNulls": false,
+            "axisPlacement": "auto",
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "barAlignment": 0,
+            "barWidthFactor": 0.8,
+            "insertNulls": false,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "area"
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "A"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Moisture"
+              }
+            ]
+          }
+        ]
+      },
+      "pluginVersion": "11.3.1",
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": false
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "timeFrom": "24h"
+    }
+  ],
+  "preload": false,
+  "refresh": "1m",
+  "schemaVersion": 40,
+  "tags": [
+    "watersystem",
+    "bonsai"
+  ],
+  "templating": {
+    "list": [
+      {
+        "type": "custom",
+        "name": "zone",
+        "label": "Zone",
+        "query": "Bonsai big : big, Bonsai small : small",
+        "multi": true,
+        "includeAll": true,
+        "allValue": "",
+        "hide": 0,
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "options": []
+      }
+    ]
+  },
+  "time": {
+    "from": "now-24h",
+    "to": "now"
+  },
+  "timepicker": {},
+  "timezone": "browser",
+  "version": 1,
+  "weekStart": "monday"
+}
