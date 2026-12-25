@@ -84,13 +84,13 @@ func TestTrainDryingModel_Handle(t *testing.T) {
 		when Handle method is called and training `+name+`, then it returns the training result`, func(t *testing.T) {
 			t.Parallel()
 			trainer := &app.DryingTrainExecutorMock{
-				RunFunc: func(_ context.Context, zone string, ifMissing bool) error {
+				RunFunc: func(_ context.Context, zone string, ifStale bool) error {
 					require.Equal(t, bonsaiBigZone, zone)
-					require.True(t, ifMissing)
+					require.True(t, ifStale)
 					return trainErr
 				},
 			}
-			cmd := app.TrainDryingModelCommand{Zone: bonsaiBigZone, IfMissing: true}
+			cmd := app.TrainDryingModelCommand{Zone: bonsaiBigZone, IfStale: true}
 			_, err := app.NewTrainDryingModel(trainer).Handle(t.Context(), cmd)
 			require.ErrorIs(t, err, trainErr)
 			require.Len(t, trainer.RunCalls(), 1)

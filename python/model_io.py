@@ -39,48 +39,25 @@ def model_file_usable(path: str) -> bool:
 
 
 def zone_models_outdated(zone: str) -> bool:
+    path = os.path.join(MODEL_DIR, slugify_zone(zone), "regressor.joblib")
+    return os.path.exists(path) and not model_file_usable(path)
+
+
+def save_regressor_for_zone(zone: str, reg, metadata: dict) -> None:
     zone_dir = os.path.join(MODEL_DIR, slugify_zone(zone))
-    paths = [os.path.join(zone_dir, name) for name in ("classifier.joblib", "regressor.joblib")]
-    return any(os.path.exists(path) and not model_file_usable(path) for path in paths)
-
-
-def save_models_for_zone(zone: str, clf, reg, metadata: dict) -> None:
-    zone_slug = slugify_zone(zone)
-    zone_dir = os.path.join(MODEL_DIR, zone_slug)
     os.makedirs(zone_dir, exist_ok=True)
 
-    classifier_path = os.path.join(zone_dir, "classifier.joblib")
-    regressor_path = os.path.join(zone_dir, "regressor.joblib")
-    metadata_path = os.path.join(zone_dir, "metadata.json")
+    joblib.dump(reg, os.path.join(zone_dir, "regressor.joblib"))
 
-    joblib.dump(clf, classifier_path)
-
-    if reg is not None:
-        joblib.dump(reg, regressor_path)
-    else:
-        if os.path.exists(regressor_path):
-            os.remove(regressor_path)
-
-    metadata_to_save = dict(metadata)
-    metadata_to_save["zone"] = zone
-
-    with open(metadata_path, "w", encoding="utf-8") as f:
-        json.dump(metadata_to_save, f, indent=2)
+    with open(os.path.join(zone_dir, "metadata.json"), "w", encoding="utf-8") as f:
+        json.dump({**metadata, "zone": zone}, f, indent=2)
 
 
-def load_models_for_zone(zone: str):
-    zone_slug = slugify_zone(zone)
-    zone_dir = os.path.join(MODEL_DIR, zone_slug)
+def load_regressor_for_zone(zone: str):
+    zone_dir = os.path.join(MODEL_DIR, slugify_zone(zone))
+    reg = _safe_joblib_load(os.path.join(zone_dir, "regressor.joblib"))
 
-    classifier_path = os.path.join(zone_dir, "classifier.joblib")
-    regressor_path = os.path.join(zone_dir, "regressor.joblib")
-    metadata_path = os.path.join(zone_dir, "metadata.json")
-
-    clf = _safe_joblib_load(classifier_path)
-
-    reg = _safe_joblib_load(regressor_path) if os.path.exists(regressor_path) else None
-
-    with open(metadata_path, encoding="utf-8") as f:
+    with open(os.path.join(zone_dir, "metadata.json"), encoding="utf-8") as f:
         metadata = json.load(f)
 
-    return clf, reg, metadata
+    return reg, metadata

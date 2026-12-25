@@ -3,5 +3,5 @@ package app
 import "context"
 
 type DryingTrainExecutor interface {
-	Run(ctx context.Context, zone string, ifMissing bool) error
+	Run(ctx context.Context, zone string, ifStale bool) error
 }

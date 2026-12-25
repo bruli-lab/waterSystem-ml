@@ -1,21 +1,20 @@
 import argparse
 import json
 import math
-import os
 import sys
 import time
+import traceback
 
-import numpy as np
 import pandas as pd
-from data_loader import load_prediction_data
+import shadow
+from data_loader import load_forecast_data, load_prediction_data, load_weather_data
 from features import build_prediction_dataset
-from model_io import load_models_for_zone, slugify_zone
+from model_io import load_regressor_for_zone
 from zones import zone_names
 
 MIN_SECONDS = 13.0
 MAX_SECONDS = 60.0
-DEFAULT_THRESHOLD = 0.30
-MODEL_DIR = os.getenv("MODEL_DIR", "./models")
+DEFAULT_SECONDS = 20.0
 
 
 def checkpoint(message: str, started_at: float | None = None) -> float:
@@ -23,18 +22,6 @@ def checkpoint(message: str, started_at: float | None = None) -> float:
     suffix = f" ({now - started_at:.2f}s)" if started_at is not None else ""
     print(f"[prediction] {message}{suffix}", file=sys.stderr, flush=True)
     return now
-
-
-def safe_predict_proba(clf, X_predict):
-    proba = clf.predict_proba(X_predict)
-
-    if len(clf.classes_) == 1:
-        only_class = clf.classes_[0]
-        value = 1.0 if only_class == 1 else 0.0
-        return np.full(len(X_predict), value, dtype=float)
-
-    class_index = list(clf.classes_).index(1)
-    return proba[:, class_index]
 
 
 def clamp_seconds(value: float) -> float:
@@ -50,13 +37,6 @@ def clamp_seconds(value: float) -> float:
         return MIN_SECONDS
 
     return max(MIN_SECONDS, min(MAX_SECONDS, value))
-
-
-def row_has_valid_context_data(row) -> bool:
-    temperature = pd.to_numeric(pd.Series([row.get("temperature")]), errors="coerce").iloc[0]
-    drying = pd.to_numeric(pd.Series([row.get("forecast_drying_factor")]), errors="coerce").iloc[0]
-
-    return not pd.isna(temperature) and not pd.isna(drying)
 
 
 def fallback_seconds_from_row(row) -> float:
@@ -101,22 +81,20 @@ def fallback_seconds_from_row(row) -> float:
     return clamp_seconds(seconds)
 
 
-def zone_model_exists(zone: str) -> bool:
-    zone_slug = slugify_zone(zone)
-    classifier_path = os.path.join(MODEL_DIR, zone_slug, "classifier.joblib")
-    metadata_path = os.path.join(MODEL_DIR, zone_slug, "metadata.json")
-    return os.path.exists(classifier_path) and os.path.exists(metadata_path)
+def watering_seconds(zone: str) -> float:
+    try:
+        df = load_prediction_data(zone=zone, lookback="-30d")
+    except Exception as e:
+        checkpoint(f"zone {zone}: no context data for the seconds, using the default: {e!s}")
+        return DEFAULT_SECONDS
 
-
-def build_no_model_result(zone: str) -> dict:
-    return {
-        "zone": zone,
-        "should_water": False,
-        "decision_reason": "No trained model is available for this zone",
-        "predicted_seconds": 0.0,
-        "probability": 0.0,
-        "used_model": False,
-    }
+    try:
+        reg, metadata = load_regressor_for_zone(zone)
+        X, _ = build_prediction_dataset(df, metadata)
+        return clamp_seconds(reg.predict(X)[-1])
+    except Exception as e:
+        checkpoint(f"zone {zone}: regressor unavailable, using the fallback rule: {e!s}")
+        return fallback_seconds_from_row(df.iloc[-1])
 
 
 def build_error_result(zone: str, message: str) -> dict:
@@ -127,104 +105,32 @@ def build_error_result(zone: str, message: str) -> dict:
         "decision_reason": message,
         "predicted_seconds": 0.0,
         "probability": 0.0,
-        "used_model": False,
         "error": message,
     }
 
 
-def predict_zone(zone: str) -> dict:
-    zone_started_at = checkpoint(f"starting zone {zone}")
-
-    if not zone_model_exists(zone):
-        checkpoint(f"zone {zone}: model unavailable", zone_started_at)
-        return build_no_model_result(zone)
-
-    step_started_at = checkpoint(f"zone {zone}: loading model")
+def decide_zone(zone: str, now: pd.Timestamp, weather: pd.DataFrame, forecast: pd.DataFrame) -> dict:
+    started_at = checkpoint(f"starting zone {zone}")
     try:
-        clf, reg, metadata = load_models_for_zone(zone)
-    except FileNotFoundError:
-        return build_no_model_result(zone)
+        trajectory = shadow.predict_zone(zone, now, weather, forecast)
     except Exception as e:
-        return build_error_result(zone, f"Error loading model: {e!s}")
-    checkpoint(f"zone {zone}: model loaded", step_started_at)
+        traceback.print_exc(file=sys.stderr)
+        return build_error_result(zone, f"Error predicting drying: {e!s}")
+    if trajectory.get("error"):
+        return build_error_result(zone, trajectory["error"])
 
-    step_started_at = checkpoint(f"zone {zone}: loading prediction data")
-    try:
-        df = load_prediction_data(zone=zone, lookback="-30d")
-    except Exception as e:
-        return build_error_result(zone, f"Error loading prediction data: {e!s}")
-    checkpoint(f"zone {zone}: prediction data loaded", step_started_at)
-
-    if df.empty:
-        return build_error_result(zone, "No prediction data is available")
-
-    step_started_at = checkpoint(f"zone {zone}: building features")
-    try:
-        X_predict, df_enriched = build_prediction_dataset(df, metadata)
-    except Exception as e:
-        return build_error_result(zone, f"Error building prediction dataset: {e!s}")
-    checkpoint(f"zone {zone}: features built", step_started_at)
-
-    if X_predict.empty:
-        return build_error_result(zone, "There are not enough features to make a prediction")
-
-    row = df_enriched.iloc[-1]
-
-    if not row_has_valid_context_data(row):
-        return build_error_result(zone, "Weather/forecast context data is missing for prediction")
-
-    step_started_at = checkpoint(f"zone {zone}: calculating probability")
-    try:
-        proba = float(safe_predict_proba(clf, X_predict)[-1])
-    except Exception as e:
-        return build_error_result(zone, f"Error calculating probability: {e!s}")
-    checkpoint(f"zone {zone}: probability calculated", step_started_at)
-
-    threshold = float(metadata.get("classification_threshold", DEFAULT_THRESHOLD))
-    should_water = proba >= threshold
-
-    predicted_seconds = 0.0
-    if should_water:
-        if reg is not None:
-            try:
-                reg_pred = float(reg.predict(X_predict)[-1])
-                predicted_seconds = clamp_seconds(reg_pred)
-            except Exception:
-                predicted_seconds = fallback_seconds_from_row(row)
-        else:
-            predicted_seconds = fallback_seconds_from_row(row)
-
-    reasons = []
-
-    drying = pd.to_numeric(pd.Series([row.get("forecast_drying_factor")]), errors="coerce").iloc[0]
-    temp = pd.to_numeric(pd.Series([row.get("temperature")]), errors="coerce").iloc[0]
-    precip = pd.to_numeric(
-        pd.Series([row.get("forecast_precipitation_probability")]), errors="coerce"
-    ).iloc[0]
-    raining = pd.to_numeric(pd.Series([row.get("weather_is_raining_last")]), errors="coerce").iloc[0]
-
-    if not pd.isna(drying):
-        reasons.append(f"drying_factor={float(drying):.2f}")
-    if not pd.isna(temp):
-        reasons.append(f"temperature={float(temp):.1f}")
-    if not pd.isna(precip):
-        reasons.append(f"forecast_precipitation_probability={float(precip):.1f}")
-    if not pd.isna(raining):
-        reasons.append(f"weather_is_raining_last={int(raining)}")
-
-    decision_reason = f"Predicció per franja intermèdia (p={proba:.2f}, threshold={threshold:.2f})"
-    if reasons:
-        decision_reason += " | " + ", ".join(reasons)
-
+    should_water = trajectory["min_pessimistic"] < shadow.LOW_THRESHOLD
     result = {
         "zone": zone,
-        "should_water": bool(should_water),
-        "decision_reason": decision_reason,
-        "predicted_seconds": float(predicted_seconds),
-        "probability": proba,
-        "used_model": True,
+        "should_water": should_water,
+        "decision_reason": (
+            f"Humitat {trajectory['humidity']:.1f}%, mínim previst en {trajectory['horizon_hours']} h: "
+            f"{trajectory['min_pessimistic']:.1f}% (pessimista), {trajectory['min_median']:.1f}% (mediana)"
+        ),
+        "predicted_seconds": watering_seconds(zone) if should_water else 0.0,
+        "probability": 1.0 if should_water else 0.0,
     }
-    checkpoint(f"finished zone {zone}", zone_started_at)
+    checkpoint(f"finished zone {zone}", started_at)
     return result
 
 
@@ -238,29 +144,18 @@ def parse_args():
 def main():
     args = parse_args()
     started_at = checkpoint("starting prediction")
+    zones = [args.zone] if args.zone else zone_names()
 
-    if args.zone:
-        zones = [args.zone]
+    now = pd.Timestamp.now(tz="UTC")
+    try:
+        weather = load_weather_data(start="-6h")
+        forecast = load_forecast_data(start="-2d", stop="2d")
+    except Exception as e:
+        results = [build_error_result(zone, f"Error loading context data: {e!s}") for zone in zones]
     else:
-        zones_started_at = checkpoint("loading available zones")
-        try:
-            zones = zone_names()
-        except Exception as exc:
-            checkpoint(f"error loading zones: {exc}", zones_started_at)
-            raise
-        checkpoint(f"available zones: {', '.join(zones)}", zones_started_at)
+        results = [decide_zone(zone, now, weather, forecast) for zone in zones]
 
-    if not zones:
-        print("[]")
-        return
-
-    results = [predict_zone(zone) for zone in zones]
-
-    watering_results = [
-        result for result in results if result.get("should_water") is True or result.get("error")
-    ]
-
-    print(json.dumps(watering_results, ensure_ascii=False, indent=2))
+    print(json.dumps(results, ensure_ascii=False, indent=2))
     checkpoint("finished prediction", started_at)
 
 

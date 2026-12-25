@@ -252,12 +252,16 @@ func runTrainingZone(
 	bus cqs.CommandBus,
 ) {
 	initialTraining(ctx, conf, zones, log, bus)
-	initialDryingTraining(ctx, zones, log, bus)
+	trainStaleDryingModels(ctx, zones, log, bus)
 	log.InfoContext(ctx, "Starting training zone worker")
+	tick := time.NewTicker(24 * time.Hour)
+	defer tick.Stop()
 	for {
 		select {
 		case <-ctx.Done():
 			return
+		case <-tick.C:
+			trainStaleDryingModels(ctx, zones, log, bus)
 		case zone := <-ch:
 			func() {
 				defer recoverBackground(ctx, log, "training zone")
@@ -303,10 +307,10 @@ func initialTraining(ctx context.Context, conf *config.Config, zones []string, l
 	executeTraining(ctx, ch, zones, app.TrainingZoneCommand{Force: true})
 }
 
-func initialDryingTraining(ctx context.Context, zones []string, log *slog.Logger, ch cqs.CommandHandler) {
-	defer recoverBackground(ctx, log, "initial drying training")
+func trainStaleDryingModels(ctx context.Context, zones []string, log *slog.Logger, ch cqs.CommandHandler) {
+	defer recoverBackground(ctx, log, "drying training")
 	for _, zone := range zones {
-		_, _ = ch.Handle(ctx, app.TrainDryingModelCommand{Zone: zone, IfMissing: true})
+		_, _ = ch.Handle(ctx, app.TrainDryingModelCommand{Zone: zone, IfStale: true})
 	}
 }
 
@@ -345,7 +349,7 @@ func runCalculateWatering(ctx context.Context, ch cqs.CommandHandler, log *slog.
 		case <-ctx.Done():
 			return
 		case <-tick.C:
-			runCtx, cancel := context.WithTimeout(ctx, 3*time.Minute)
+			runCtx, cancel := context.WithTimeout(ctx, 5*time.Minute)
 			func() {
 				defer cancel()
 				defer recoverBackground(runCtx, log, "calculate watering")

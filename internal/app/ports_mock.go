@@ -1188,7 +1188,7 @@ var _ DryingTrainExecutor = &DryingTrainExecutorMock{}
 //
 //		// make and configure a mocked DryingTrainExecutor
 //		mockedDryingTrainExecutor := &DryingTrainExecutorMock{
-//			RunFunc: func(ctx context.Context, zone string, ifMissing bool) error {
+//			RunFunc: func(ctx context.Context, zone string, ifStale bool) error {
 //				panic("mock out the Run method")
 //			},
 //		}
@@ -1199,7 +1199,7 @@ var _ DryingTrainExecutor = &DryingTrainExecutorMock{}
 //	}
 type DryingTrainExecutorMock struct {
 	// RunFunc mocks the Run method.
-	RunFunc func(ctx context.Context, zone string, ifMissing bool) error
+	RunFunc func(ctx context.Context, zone string, ifStale bool) error
 
 	// calls tracks calls to the methods.
 	calls struct {
@@ -1209,31 +1209,31 @@ type DryingTrainExecutorMock struct {
 			Ctx context.Context
 			// Zone is the zone argument value.
 			Zone string
-			// IfMissing is the ifMissing argument value.
-			IfMissing bool
+			// IfStale is the ifStale argument value.
+			IfStale bool
 		}
 	}
 	lockRun sync.RWMutex
 }
 
 // Run calls RunFunc.
-func (mock *DryingTrainExecutorMock) Run(ctx context.Context, zone string, ifMissing bool) error {
+func (mock *DryingTrainExecutorMock) Run(ctx context.Context, zone string, ifStale bool) error {
 	if mock.RunFunc == nil {
 		panic("DryingTrainExecutorMock.RunFunc: method is nil but DryingTrainExecutor.Run was just called")
 	}
 	callInfo := struct {
-		Ctx       context.Context
-		Zone      string
-		IfMissing bool
+		Ctx     context.Context
+		Zone    string
+		IfStale bool
 	}{
-		Ctx:       ctx,
-		Zone:      zone,
-		IfMissing: ifMissing,
+		Ctx:     ctx,
+		Zone:    zone,
+		IfStale: ifStale,
 	}
 	mock.lockRun.Lock()
 	mock.calls.Run = append(mock.calls.Run, callInfo)
 	mock.lockRun.Unlock()
-	return mock.RunFunc(ctx, zone, ifMissing)
+	return mock.RunFunc(ctx, zone, ifStale)
 }
 
 // RunCalls gets all the calls that were made to Run.
@@ -1241,14 +1241,14 @@ func (mock *DryingTrainExecutorMock) Run(ctx context.Context, zone string, ifMis
 //
 //	len(mockedDryingTrainExecutor.RunCalls())
 func (mock *DryingTrainExecutorMock) RunCalls() []struct {
-	Ctx       context.Context
-	Zone      string
-	IfMissing bool
+	Ctx     context.Context
+	Zone    string
+	IfStale bool
 } {
 	var calls []struct {
-		Ctx       context.Context
-		Zone      string
-		IfMissing bool
+		Ctx     context.Context
+		Zone    string
+		IfStale bool
 	}
 	mock.lockRun.RLock()
 	calls = mock.calls.Run

@@ -2,7 +2,7 @@ import argparse
 import json
 import os
 import sys
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import joblib
 import sklearn
@@ -21,6 +21,7 @@ from sklearn.ensemble import HistGradientBoostingRegressor
 TRAINING_START = "-365d"
 PESSIMISTIC_QUANTILE = 0.2
 MIN_SAMPLES = 200
+MAX_MODEL_AGE = timedelta(days=30)
 MODEL_PARAMS = {"max_iter": 300, "learning_rate": 0.05, "max_leaf_nodes": 15, "min_samples_leaf": 30, "random_state": 0}
 
 
@@ -83,21 +84,26 @@ def train_zone(zone: str) -> bool:
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Entrena el model d'assecament d'una zona.")
     parser.add_argument("--zone", required=True, help='Zona a entrenar, per exemple: "Bonsai big".')
-    parser.add_argument("--if-missing", action="store_true", help="Entrena només si la zona no té cap model utilitzable.")
+    parser.add_argument("--if-stale", action="store_true", help="Entrena només si el model falta, no es pot carregar o és massa vell.")
     return parser.parse_args()
 
 
-def drying_model_usable(zone: str) -> bool:
+def drying_model_stale(zone: str, now: datetime) -> bool:
     zone_dir = drying_dir(normalize_zone(zone))
-    return os.path.exists(os.path.join(zone_dir, "drying_metadata.json")) and all(
+    try:
+        with open(os.path.join(zone_dir, "drying_metadata.json"), encoding="utf-8") as f:
+            trained_at = datetime.fromisoformat(json.load(f)["trained_at"])
+    except (OSError, ValueError, KeyError):
+        return True
+    return now - trained_at > MAX_MODEL_AGE or not all(
         model_file_usable(os.path.join(zone_dir, name)) for name in ("drying_median.joblib", "drying_p20.joblib")
     )
 
 
 def main() -> None:
     args = parse_args()
-    if args.if_missing and drying_model_usable(args.zone):
-        print(f"{args.zone}: ja té model d'assecament", file=sys.stderr)
+    if args.if_stale and not drying_model_stale(args.zone, datetime.now(UTC)):
+        print(f"{args.zone}: el model d'assecament és vigent", file=sys.stderr)
         return
     if not train_zone(args.zone):
         sys.exit(1)

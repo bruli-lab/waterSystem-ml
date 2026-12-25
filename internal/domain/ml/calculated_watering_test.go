@@ -511,6 +511,8 @@ func TestCalculatedWatering_FromPrediction(t *testing.T) {
 		name               string
 		pred               *ml.Prediction
 		zh                 *ml.ZoneHumidity
+		exec               ml.Executions
+		ambient            ml.AmbientTemperature
 		expectedCalculated bool
 		expectedEvents     []event.Event
 		expectedReasons    []string
@@ -538,9 +540,37 @@ func TestCalculatedWatering_FromPrediction(t *testing.T) {
 			},
 		},
 		{
-			name: "with a failed prediction, then it skips the zone with prediction error reason",
+			name: "with a failed prediction and hot weather, then it requests a safety watering",
 			pred: ml.NewFailedPrediction(uuid.New(), bonsaiBigZone, "Error loading model: boom"),
 			zh:   zoneHumidity(bonsaiBigZone, mediumHumidity),
+			exec: ml.Executions{},
+			expectedEvents: []event.Event{
+				&ml.WateringRequestedEvent{},
+			},
+			expectedReasons: []string{
+				ml.PredictionErrorReason,
+			},
+		},
+		{
+			name:    "with a failed prediction and no hot weather, then it skips the zone",
+			pred:    ml.NewFailedPrediction(uuid.New(), bonsaiBigZone, "Error loading model: boom"),
+			zh:      zoneHumidity(bonsaiBigZone, mediumHumidity),
+			exec:    ml.Executions{},
+			ambient: ml.NewAmbientTemperature(new(ml.HotForecastTemperature-1), nil),
+			expectedEvents: []event.Event{
+				&ml.WateringZoneSkippedEvent{},
+			},
+			expectedReasons: []string{
+				ml.PredictionErrorReason,
+			},
+		},
+		{
+			name: "with a failed prediction and a watering less than 6h ago, then it skips the zone",
+			pred: ml.NewFailedPrediction(uuid.New(), bonsaiBigZone, "Error loading model: boom"),
+			zh:   zoneHumidity(bonsaiBigZone, mediumHumidity),
+			exec: ml.Executions{
+				bonsaiBigZone: *ml.NewExecution(bonsaiBigZone, dayTimeFunc().Add(-5*time.Hour)),
+			},
 			expectedEvents: []event.Event{
 				&ml.WateringZoneSkippedEvent{},
 			},
@@ -565,17 +595,21 @@ func TestCalculatedWatering_FromPrediction(t *testing.T) {
 		when FromPrediction method is called `+tt.name, func(t *testing.T) {
 			t.Parallel()
 
+			exec := tt.exec
+			if exec == nil {
+				exec = executionsForAllZones()
+			}
 			cw := ml.NewCalculatedWatering(
 				false,
 				true,
 				dayTimeFunc,
-				executionsForAllZones(),
+				exec,
 				[]*ml.ZoneHumidity{
 					zoneHumidity(bonsaiBigZone, mediumHumidity),
 					zoneHumidity(bonsaiSmallZone, mediumHumidity),
 				},
 				map[string]bool{},
-				ml.NewAmbientTemperature(nil, nil),
+				tt.ambient,
 			)
 			require.False(t, cw.Calculated())
 

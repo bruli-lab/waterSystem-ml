@@ -143,66 +143,17 @@ def filter_middle_band(df: pd.DataFrame) -> pd.DataFrame:
         ].copy()
 
 
-def build_training_dataset(df: pd.DataFrame):
-    df = prepare_base_dataset(df)
-
-    if df.empty:
-        return {
-            "X_classifier": pd.DataFrame(),
-            "y_classifier": pd.Series(dtype="int64"),
-            "X_regressor": pd.DataFrame(),
-            "y_regressor": pd.Series(dtype="float64"),
-            "metadata": {
-                "feature_columns": FEATURE_COLUMNS,
-                "classification_threshold": 0.30,
-                "model_version": "v5_hybrid_middle_band",
-                "soil_moisture_low_threshold": SOIL_MOISTURE_LOW_THRESHOLD,
-                "soil_moisture_high_threshold": SOIL_MOISTURE_HIGH_THRESHOLD,
-                "training_scope": "middle_band_only",
-            },
-        }
-
-    df_band = filter_middle_band(df)
-
-    if df_band.empty:
-        return {
-            "X_classifier": pd.DataFrame(),
-            "y_classifier": pd.Series(dtype="int64"),
-            "X_regressor": pd.DataFrame(),
-            "y_regressor": pd.Series(dtype="float64"),
-            "metadata": {
-                "feature_columns": FEATURE_COLUMNS,
-                "classification_threshold": 0.30,
-                "model_version": "v5_hybrid_middle_band",
-                "soil_moisture_low_threshold": SOIL_MOISTURE_LOW_THRESHOLD,
-                "soil_moisture_high_threshold": SOIL_MOISTURE_HIGH_THRESHOLD,
-                "training_scope": "middle_band_only",
-            },
-        }
-
-    X = df_band[FEATURE_COLUMNS].copy()
-    y_classifier = (df_band["seconds"] > 0).astype(int)
-
-    df_reg = df_band[df_band["seconds"] > 0].copy()
-    X_reg = df_reg[FEATURE_COLUMNS].copy()
-    y_reg = df_reg["seconds"].copy()
-
+def build_training_dataset(df: pd.DataFrame) -> tuple[pd.DataFrame, pd.Series, dict]:
+    df_band = filter_middle_band(prepare_base_dataset(df))
+    waterings = df_band[df_band["seconds"] > 0]
     metadata = {
         "feature_columns": FEATURE_COLUMNS,
-        "classification_threshold": 0.30,
-        "model_version": "v5_hybrid_middle_band",
+        "model_version": "v6_seconds_middle_band",
         "soil_moisture_low_threshold": SOIL_MOISTURE_LOW_THRESHOLD,
         "soil_moisture_high_threshold": SOIL_MOISTURE_HIGH_THRESHOLD,
         "training_scope": "middle_band_only",
     }
-
-    return {
-        "X_classifier": X,
-        "y_classifier": y_classifier,
-        "X_regressor": X_reg,
-        "y_regressor": y_reg,
-        "metadata": metadata,
-    }
+    return waterings[FEATURE_COLUMNS].copy(), waterings["seconds"].copy(), metadata
 
 
 def build_prediction_dataset(df: pd.DataFrame, metadata: dict):

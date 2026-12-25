@@ -6,6 +6,7 @@ import (
 
 	"github.com/bruli-lab/go-core/cqs"
 	"github.com/bruli-lab/go-core/event"
+	"github.com/google/uuid"
 
 	"github.com/bruli-lab/watersystem-ml/internal/domain/ml"
 )
@@ -69,9 +70,10 @@ func (c *CalculateWatering) calculate(ctx context.Context) (*ml.CalculatedWateri
 		return cw, nil
 	}
 
+	failure := "no prediction returned for the zone"
 	predictions, err := c.predictionRepo.Get(ctx)
 	if err != nil {
-		return nil, err
+		failure = err.Error()
 	}
 	for i := range predictions {
 		zh, ok := zoneHumMap[predictions[i].Zone()]
@@ -79,6 +81,9 @@ func (c *CalculateWatering) calculate(ctx context.Context) (*ml.CalculatedWateri
 			continue
 		}
 		cw.FromPrediction(&predictions[i], zh)
+	}
+	for _, zone := range cw.PendingPredictionZones() {
+		cw.FromPrediction(ml.NewFailedPrediction(uuid.New(), zone, failure), zoneHumMap[zone])
 	}
 	return cw, nil
 }

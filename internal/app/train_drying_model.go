@@ -10,8 +10,8 @@ import (
 const TrainDryingModelCommandName = "train_drying_model"
 
 type TrainDryingModelCommand struct {
-	Zone      string
-	IfMissing bool
+	Zone    string
+	IfStale bool
 }
 
 func (t TrainDryingModelCommand) Name() string {
@@ -27,7 +27,7 @@ func (t TrainDryingModel) Handle(ctx context.Context, cmd cqs.Command) ([]event.
 	if !ok {
 		return nil, cqs.NewInvalidCommandError(TrainDryingModelCommandName, cmd.Name())
 	}
-	return nil, t.trainer.Run(ctx, co.Zone, co.IfMissing)
+	return nil, t.trainer.Run(ctx, co.Zone, co.IfStale)
 }
 
 func NewTrainDryingModel(trainer DryingTrainExecutor) *TrainDryingModel {

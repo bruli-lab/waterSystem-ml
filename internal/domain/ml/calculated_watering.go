@@ -102,20 +102,12 @@ func (c *CalculatedWatering) FromPrediction(pred *Prediction, zh *ZoneHumidity) 
 		return
 	}
 
-	c.calculatedZones[pred.Zone()] = true
-
 	if pred.Failed() {
-		errorMessage := pred.ErrorMessage()
-		c.Record(NewWateringZoneSkippedEvent(
-			pred.Zone(),
-			PredictionErrorReason,
-			zh.CurrentHumidity(),
-			nil,
-			&errorMessage,
-			nil,
-		))
+		c.safetyWatering(zh, PredictionErrorReason, pred.ErrorMessage())
 		return
 	}
+
+	c.calculatedZones[pred.Zone()] = true
 
 	predictionID := pred.ID()
 	decisionReason := pred.DecisionReason()
