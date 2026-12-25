@@ -99,6 +99,7 @@ func run() error {
 	tracer := otel.Tracer(serviceName)
 
 	trainExecutor := python.NewTrainingExecutor(30*time.Minute, conf.PythonPath, tracer, log)
+	outdatedModelChecker := python.NewOutdatedModelChecker(3*time.Minute, conf.PythonPath, tracer)
 	predictionRepo := python.NewPredictionRepository(tracer, conf.PythonPath, 3*time.Minute)
 	dryingTrainExecutor := python.NewDryingTrainingExecutor(10*time.Minute, conf.PythonPath, tracer, log)
 	shadowPredictor := python.NewShadowPredictor(tracer, conf.PythonPath, 3*time.Minute)
@@ -183,7 +184,7 @@ func run() error {
 	commandBus.Subscribe(app.SavePredictionLogCommandName, logChMiddleware(app.NewSavePredictionLog(predictionLogRepo, time.Now)))
 	checkFailedModelHnd := app.NewCheckFailedModel(modelHealthRepo, modelTrainStateRepo, time.Now)
 	commandBus.Subscribe(app.CheckFailedModelCommandName, multiCHMdw(checkFailedModelHnd))
-	trainingZoneHnd := app.NewTrainingZone(trainExecutor, modelTrainStateRepo, modelTrainingRepo, time.Now)
+	trainingZoneHnd := app.NewTrainingZone(trainExecutor, outdatedModelChecker, modelTrainStateRepo, modelTrainingRepo, time.Now)
 	commandBus.Subscribe(app.TrainingZoneCommandName, logChMiddleware(trainingZoneHnd))
 	commandBus.Subscribe(app.TrainDryingModelCommandName, logChMiddleware(app.NewTrainDryingModel(dryingTrainExecutor)))
 	commandBus.Subscribe(
@@ -293,12 +294,13 @@ func initialTraining(ctx context.Context, conf *config.Config, zones []string, l
 	}
 
 	if exists && !empty {
-		log.InfoContext(ctx, "Model dir exists and is not empty, ignoring initial training")
+		log.InfoContext(ctx, "Model dir exists and is not empty, retraining only outdated models")
+		executeTraining(ctx, ch, zones, app.TrainingZoneCommand{IfOutdated: true})
 		return
 	}
 
 	log.InfoContext(ctx, "Model dir is empty or does not exist, run initial training")
-	executeTraining(ctx, ch, zones)
+	executeTraining(ctx, ch, zones, app.TrainingZoneCommand{Force: true})
 }
 
 func initialDryingTraining(ctx context.Context, zones []string, log *slog.Logger, ch cqs.CommandHandler) {
@@ -308,9 +310,10 @@ func initialDryingTraining(ctx context.Context, zones []string, log *slog.Logger
 	}
 }
 
-func executeTraining(ctx context.Context, svc cqs.CommandHandler, zones []string) {
+func executeTraining(ctx context.Context, svc cqs.CommandHandler, zones []string, cmd app.TrainingZoneCommand) {
 	for _, zone := range zones {
-		_, _ = svc.Handle(ctx, app.TrainingZoneCommand{Zone: zone, Force: true})
+		cmd.Zone = zone
+		_, _ = svc.Handle(ctx, cmd)
 	}
 }
 

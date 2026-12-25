@@ -19,6 +19,8 @@ func TestTrainingZone_Handle(t *testing.T) {
 	tests := []struct {
 		name                     string
 		force                    bool
+		ifOutdated, outdated     bool
+		outdatedErr              error
 		state                    *ml.ModelTrainingState
 		getStateErr, trainErr    error
 		expectedErr              error
@@ -53,6 +55,24 @@ func TestTrainingZone_Handle(t *testing.T) {
 			expectedErr:   errTest,
 			expectedTrain: true,
 		},
+		{
+			name:       "with if outdated and an up to date model, then it does not train",
+			ifOutdated: true,
+		},
+		{
+			name:          "with if outdated and an outdated model trained recently, then it trains",
+			ifOutdated:    true,
+			outdated:      true,
+			state:         ml.NewModelTrainingState(bonsaiBigZone, fixedNow.Add(-time.Hour)),
+			expectedTrain: true,
+			expectLog:     true,
+		},
+		{
+			name:        "with if outdated and checking the model fails, then it returns same error",
+			ifOutdated:  true,
+			outdatedErr: errTest,
+			expectedErr: errTest,
+		},
 	}
 	for _, tt := range tests {
 		t.Run(`Given a TrainingZone handler,
@@ -76,9 +96,16 @@ func TestTrainingZone_Handle(t *testing.T) {
 					return nil
 				},
 			}
-			handler := app.NewTrainingZone(trainer, stateRepo, logRepo, clock)
+			outdatedChecker := &app.OutdatedModelCheckerMock{
+				IsOutdatedFunc: func(_ context.Context, _ string) (bool, error) {
+					return tt.outdated, tt.outdatedErr
+				},
+			}
+			handler := app.NewTrainingZone(trainer, outdatedChecker, stateRepo, logRepo, clock)
 
-			_, err := handler.Handle(t.Context(), app.TrainingZoneCommand{Zone: bonsaiBigZone, Force: tt.force})
+			_, err := handler.Handle(t.Context(), app.TrainingZoneCommand{
+				Zone: bonsaiBigZone, Force: tt.force, IfOutdated: tt.ifOutdated,
+			})
 			if tt.expectedErr != nil {
 				require.ErrorIs(t, err, tt.expectedErr)
 			} else {

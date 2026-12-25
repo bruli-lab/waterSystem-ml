@@ -1255,3 +1255,75 @@ func (mock *DryingTrainExecutorMock) RunCalls() []struct {
 	mock.lockRun.RUnlock()
 	return calls
 }
+
+// Ensure, that OutdatedModelCheckerMock does implement OutdatedModelChecker.
+// If this is not the case, regenerate this file with moq.
+var _ OutdatedModelChecker = &OutdatedModelCheckerMock{}
+
+// OutdatedModelCheckerMock is a mock implementation of OutdatedModelChecker.
+//
+//	func TestSomethingThatUsesOutdatedModelChecker(t *testing.T) {
+//
+//		// make and configure a mocked OutdatedModelChecker
+//		mockedOutdatedModelChecker := &OutdatedModelCheckerMock{
+//			IsOutdatedFunc: func(ctx context.Context, zone string) (bool, error) {
+//				panic("mock out the IsOutdated method")
+//			},
+//		}
+//
+//		// use mockedOutdatedModelChecker in code that requires OutdatedModelChecker
+//		// and then make assertions.
+//
+//	}
+type OutdatedModelCheckerMock struct {
+	// IsOutdatedFunc mocks the IsOutdated method.
+	IsOutdatedFunc func(ctx context.Context, zone string) (bool, error)
+
+	// calls tracks calls to the methods.
+	calls struct {
+		// IsOutdated holds details about calls to the IsOutdated method.
+		IsOutdated []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// Zone is the zone argument value.
+			Zone string
+		}
+	}
+	lockIsOutdated sync.RWMutex
+}
+
+// IsOutdated calls IsOutdatedFunc.
+func (mock *OutdatedModelCheckerMock) IsOutdated(ctx context.Context, zone string) (bool, error) {
+	if mock.IsOutdatedFunc == nil {
+		panic("OutdatedModelCheckerMock.IsOutdatedFunc: method is nil but OutdatedModelChecker.IsOutdated was just called")
+	}
+	callInfo := struct {
+		Ctx  context.Context
+		Zone string
+	}{
+		Ctx:  ctx,
+		Zone: zone,
+	}
+	mock.lockIsOutdated.Lock()
+	mock.calls.IsOutdated = append(mock.calls.IsOutdated, callInfo)
+	mock.lockIsOutdated.Unlock()
+	return mock.IsOutdatedFunc(ctx, zone)
+}
+
+// IsOutdatedCalls gets all the calls that were made to IsOutdated.
+// Check the length with:
+//
+//	len(mockedOutdatedModelChecker.IsOutdatedCalls())
+func (mock *OutdatedModelCheckerMock) IsOutdatedCalls() []struct {
+	Ctx  context.Context
+	Zone string
+} {
+	var calls []struct {
+		Ctx  context.Context
+		Zone string
+	}
+	mock.lockIsOutdated.RLock()
+	calls = mock.calls.IsOutdated
+	mock.lockIsOutdated.RUnlock()
+	return calls
+}

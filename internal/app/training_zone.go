@@ -14,8 +14,9 @@ import (
 const TrainingZoneCommandName = "training_zone"
 
 type TrainingZoneCommand struct {
-	Zone  string
-	Force bool
+	Zone       string
+	Force      bool
+	IfOutdated bool
 }
 
 func (t TrainingZoneCommand) Name() string {
@@ -23,10 +24,11 @@ func (t TrainingZoneCommand) Name() string {
 }
 
 type TrainingZone struct {
-	trainer   TrainExecutor
-	stateRepo ModelTrainingStateRepository
-	logRepo   ModelTrainingLogRepository
-	now       func() time.Time
+	trainer         TrainExecutor
+	outdatedChecker OutdatedModelChecker
+	stateRepo       ModelTrainingStateRepository
+	logRepo         ModelTrainingLogRepository
+	now             func() time.Time
 }
 
 func (t TrainingZone) Handle(ctx context.Context, cmd cqs.Command) ([]event.Event, error) {
@@ -34,11 +36,9 @@ func (t TrainingZone) Handle(ctx context.Context, cmd cqs.Command) ([]event.Even
 	if !ok {
 		return nil, cqs.NewInvalidCommandError(TrainingZoneCommandName, cmd.Name())
 	}
-	if !co.Force {
-		recently, err := t.recentlyTrained(ctx, co.Zone)
-		if err != nil || recently {
-			return nil, err
-		}
+	needed, err := t.needsTraining(ctx, co)
+	if err != nil || !needed {
+		return nil, err
 	}
 	if err := t.trainer.Run(ctx, co.Zone); err != nil {
 		return nil, err
@@ -48,6 +48,18 @@ func (t TrainingZone) Handle(ctx context.Context, cmd cqs.Command) ([]event.Even
 		return nil, err
 	}
 	return nil, t.logRepo.Save(ctx, co.Zone, trainedAt)
+}
+
+func (t TrainingZone) needsTraining(ctx context.Context, co TrainingZoneCommand) (bool, error) {
+	switch {
+	case co.Force:
+		return true, nil
+	case co.IfOutdated:
+		return t.outdatedChecker.IsOutdated(ctx, co.Zone)
+	default:
+		recently, err := t.recentlyTrained(ctx, co.Zone)
+		return !recently, err
+	}
 }
 
 func (t TrainingZone) recentlyTrained(ctx context.Context, zone string) (bool, error) {
@@ -63,9 +75,12 @@ func (t TrainingZone) recentlyTrained(ctx context.Context, zone string) (bool, e
 
 func NewTrainingZone(
 	trainer TrainExecutor,
+	outdatedChecker OutdatedModelChecker,
 	stateRepo ModelTrainingStateRepository,
 	logRepo ModelTrainingLogRepository,
 	now func() time.Time,
 ) *TrainingZone {
-	return &TrainingZone{trainer: trainer, stateRepo: stateRepo, logRepo: logRepo, now: now}
+	return &TrainingZone{
+		trainer: trainer, outdatedChecker: outdatedChecker, stateRepo: stateRepo, logRepo: logRepo, now: now,
+	}
 }

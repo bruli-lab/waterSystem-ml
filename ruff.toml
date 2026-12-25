@@ -3,5 +3,6 @@ line-length = 120
 include = ["python/**/*.py"]
 
 [lint.per-file-ignores]
+"python/model_io.py" = ["BLE001"]
 "python/predict.py" = ["BLE001"]
 "python/shadow.py" = ["BLE001"]

@@ -1,6 +1,7 @@
 import json
 import os
 import re
+import sys
 import warnings
 
 import joblib
@@ -24,8 +25,23 @@ def _safe_joblib_load(path: str):
         except InconsistentVersionWarning as e:
             raise RuntimeError(
                 f"El model '{path}' es va guardar amb una altra versió de scikit-learn. "
-                f"Esborra els models antics i torna a entrenar."
+                f"Cal reentrenar la zona; no cal esborrar res."
             ) from e
+
+
+def model_file_usable(path: str) -> bool:
+    try:
+        _safe_joblib_load(path)
+    except Exception as e:
+        print(f"Model no utilitzable '{path}': {e!s}", file=sys.stderr)
+        return False
+    return True
+
+
+def zone_models_outdated(zone: str) -> bool:
+    zone_dir = os.path.join(MODEL_DIR, slugify_zone(zone))
+    paths = [os.path.join(zone_dir, name) for name in ("classifier.joblib", "regressor.joblib")]
+    return any(os.path.exists(path) and not model_file_usable(path) for path in paths)
 
 
 def save_models_for_zone(zone: str, clf, reg, metadata: dict) -> None:

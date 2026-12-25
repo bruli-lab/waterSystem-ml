@@ -15,7 +15,7 @@ from data_loader import (
 )
 from drying import FEATURES, build_frame, hourly_humidity, training_samples
 from features import normalize_zone
-from model_io import MODEL_DIR, slugify_zone
+from model_io import MODEL_DIR, model_file_usable, slugify_zone
 from sklearn.ensemble import HistGradientBoostingRegressor
 
 TRAINING_START = "-365d"
@@ -83,17 +83,20 @@ def train_zone(zone: str) -> bool:
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Entrena el model d'assecament d'una zona.")
     parser.add_argument("--zone", required=True, help='Zona a entrenar, per exemple: "Bonsai big".')
-    parser.add_argument("--if-missing", action="store_true", help="Entrena només si la zona no té model.")
+    parser.add_argument("--if-missing", action="store_true", help="Entrena només si la zona no té cap model utilitzable.")
     return parser.parse_args()
 
 
-def drying_model_exists(zone: str) -> bool:
-    return os.path.exists(os.path.join(drying_dir(normalize_zone(zone)), "drying_metadata.json"))
+def drying_model_usable(zone: str) -> bool:
+    zone_dir = drying_dir(normalize_zone(zone))
+    return os.path.exists(os.path.join(zone_dir, "drying_metadata.json")) and all(
+        model_file_usable(os.path.join(zone_dir, name)) for name in ("drying_median.joblib", "drying_p20.joblib")
+    )
 
 
 def main() -> None:
     args = parse_args()
-    if args.if_missing and drying_model_exists(args.zone):
+    if args.if_missing and drying_model_usable(args.zone):
         print(f"{args.zone}: ja té model d'assecament", file=sys.stderr)
         return
     if not train_zone(args.zone):
