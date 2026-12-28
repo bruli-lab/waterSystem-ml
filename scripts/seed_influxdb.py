@@ -14,8 +14,8 @@ INFLUXDB_ORG = os.getenv("INFLUXDB_ORG", "water-system")
 INFLUXDB_BUCKET = os.getenv("INFLUXDB_BUCKET", "bonsai-data")
 
 OPEN_METEO_URL = "https://api.open-meteo.com/v1/forecast"
-OPEN_METEO_LATITUDE = float(os.getenv("OPEN_METEO_LATITUDE", "41.5451707"))
-OPEN_METEO_LONGITUDE = float(os.getenv("OPEN_METEO_LONGITUDE", "2.1032168"))
+OPEN_METEO_LATITUDE = float(os.getenv("OPEN_METEO_LATITUDE", "41.4"))
+OPEN_METEO_LONGITUDE = float(os.getenv("OPEN_METEO_LONGITUDE", "2.2"))
 FORECAST_LOCATION = os.getenv("FORECAST_LOCATION", "terrace")
 
 
