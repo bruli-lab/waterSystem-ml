@@ -30,7 +30,7 @@ func TestLoadZones_ManifestFile(t *testing.T) {
 		require.Equal(t, map[string]string{
 			"sensor.bonsai_big_bonsai_big_soil_moisture_voltage":     "Bonsai big",
 			"sensor.bonsai_small_bonsai_small_soil_moisture_voltage": "Bonsai small",
-		}, zones.MoistureVoltageMeasurements())
+		}, zones.MoistureVoltageMeasurements(time.Date(2026, 12, 27, 0, 0, 0, 0, time.UTC)))
 	})
 }
 
@@ -46,11 +46,13 @@ func TestLoadZones_Invalid(t *testing.T) {
 
 	valid := zoneJSON("a", "m", "2026-01-01", 1.5)
 	tests := map[string]string{
-		"no zones":         `{"zones": []}`,
-		"no name":          `{"zones": [` + zoneJSON("", "m", "2026-01-01", 1.5) + `]}`,
-		"no measurement":   `{"zones": [` + zoneJSON("a", "", "2026-01-01", 1.5) + `]}`,
-		"no calibrations":  `{"zones": [{"name": "a", "moisture_voltage_measurement": "m", "calibrations": []}]}`,
-		"no valid_from":    `{"zones": [{"name": "a", "moisture_voltage_measurement": "m", "calibrations": [{"v40": 1.5, "v100": 1.3}]}]}`,
+		"no zones":        `{"zones": []}`,
+		"no name":         `{"zones": [` + zoneJSON("", "m", "2026-01-01", 1.5) + `]}`,
+		"no measurement":  `{"zones": [` + zoneJSON("a", "", "2026-01-01", 1.5) + `]}`,
+		"no calibrations": `{"zones": [{"name": "a", "moisture_voltage_measurement": "m", "calibrations": []}]}`,
+		"no valid_from":   `{"zones": [{"name": "a", "moisture_voltage_measurement": "m", "calibrations": [{"v40": 1.5, "v100": 1.3}]}]}`,
+		"empty sensor in calibration": `{"zones": [{"name": "a", "moisture_voltage_measurement": "m", "calibrations": [
+			{"valid_from": "2026-01-01", "v40": 1.5, "v100": 1.3, "moisture_voltage_measurement": ""}]}]}`,
 		"bad date":         `{"zones": [` + zoneJSON("a", "m", "01/01/2026", 1.5) + `]}`,
 		"v40 below v100":   `{"zones": [` + zoneJSON("a", "m", "2026-01-01", 1.2) + `]}`,
 		"duplicated zones": `{"zones": [` + valid + `, ` + valid + `]}`,
@@ -119,6 +121,45 @@ func TestZone_CalibrationAt(t *testing.T) {
 			if tt.found {
 				require.InDelta(t, tt.v40, c.V40, 1e-9)
 			}
+		})
+	}
+}
+
+func TestZones_MoistureVoltageMeasurements(t *testing.T) {
+	t.Parallel()
+
+	zones, err := config.LoadZones(writeZones(t, `{"zones": [{"name": "a", "moisture_voltage_measurement": "old", "calibrations": [
+		{"valid_from": "2026-04-01", "v40": 1.5, "v100": 1.3},
+		{"valid_from": "2026-09-01", "v40": 1.6, "v100": 1.4, "moisture_voltage_measurement": "new"}
+	]}]}`))
+	require.NoError(t, err)
+
+	tests := []struct {
+		name     string
+		at       time.Time
+		expected map[string]string
+	}{
+		{
+			name:     "with a date before the first calibration, then it returns no measurements",
+			at:       time.Date(2026, 3, 31, 0, 0, 0, 0, time.UTC),
+			expected: map[string]string{},
+		},
+		{
+			name:     "with a date before the sensor replacement, then it returns only the zone sensor",
+			at:       time.Date(2026, 8, 31, 23, 59, 0, 0, time.UTC),
+			expected: map[string]string{"old": "a"},
+		},
+		{
+			name:     "with a date after the sensor replacement, then it returns only the calibration sensor",
+			at:       time.Date(2026, 9, 1, 0, 0, 0, 0, time.UTC),
+			expected: map[string]string{"new": "a"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(`Given a Zones list with a replaced sensor,
+		when MoistureVoltageMeasurements method is called `+tt.name, func(t *testing.T) {
+			t.Parallel()
+			require.Equal(t, tt.expected, zones.MoistureVoltageMeasurements(tt.at))
 		})
 	}
 }

@@ -9,17 +9,19 @@ B = 'from(bucket: "bonsai-data")'
 TZ = 'import "timezone"\n\noption location = timezone.location(name: "Europe/Madrid")\n\n'
 
 
-def _current_calibrations():
+def _current_sensors():
     zones = json.loads((ROOT.parent / "manifests" / "zones.json").read_text())["zones"]
     cal = {}
+    measurement = {}
     for z in zones:
         key = z["name"].removeprefix("Bonsai ").lower()
         latest = max(z["calibrations"], key=lambda c: c["valid_from"])
         cal[key] = (latest["v40"], latest["v100"])
-    return cal
+        measurement[key] = latest.get("moisture_voltage_measurement", z["moisture_voltage_measurement"])
+    return cal, measurement
 
 
-CAL = _current_calibrations()
+CAL, MOISTURE_MEASUREMENT = _current_sensors()
 
 _next_id = [0]
 
@@ -177,12 +179,12 @@ def state_timeline(title, pos, targets, mappings):
     return p
 
 
-def moisture_flux(zone_expr, v40, v100, start, stop=None, tail=""):
+def moisture_flux(measurement_expr, v40, v100, start, stop=None, tail=""):
     rng = f"start: {start}" + (f", stop: {stop}" if stop else "")
     return (
         f"v40 = {v40}\nv100 = {v100}\n\n"
         f"{B}\n  |> range({rng})\n"
-        f'  |> filter(fn: (r) => r._measurement == "sensor.bonsai_{zone_expr}_bonsai_{zone_expr}_soil_moisture_voltage")\n'
+        f'  |> filter(fn: (r) => r._measurement == {measurement_expr})\n'
         '  |> filter(fn: (r) => r._field == "value")\n'
         "  |> filter(fn: (r) => r._value >= 0.5 and r._value <= 3.3)\n"
         "  |> map(fn: (r) => ({r with _value: 100.0 - (r._value - v100) * 60.0 / (v40 - v100)}))\n"
@@ -193,9 +195,11 @@ def moisture_flux(zone_expr, v40, v100, start, stop=None, tail=""):
 def zone_moisture_flux(start, stop=None, tail=""):
     cal = (
         f'v40 = if "${{zone}}" == "big" then {CAL["big"][0]} else {CAL["small"][0]}\n'
-        f'v100 = if "${{zone}}" == "big" then {CAL["big"][1]} else {CAL["small"][1]}\n\n'
+        f'v100 = if "${{zone}}" == "big" then {CAL["big"][1]} else {CAL["small"][1]}\n'
+        f'measurement = if "${{zone}}" == "big" then "{MOISTURE_MEASUREMENT["big"]}" '
+        f'else "{MOISTURE_MEASUREMENT["small"]}"\n\n'
     )
-    q = moisture_flux("${zone}", 0, 0, start, stop, tail)
+    q = moisture_flux("measurement", 0, 0, start, stop, tail)
     return cal + q.split("\n\n", 1)[1]
 
 
@@ -380,7 +384,7 @@ def both_zones_moisture(tail):
     out = []
     for i, z in enumerate(["big", "small"]):
         v40, v100 = CAL[z]
-        out.append(t(moisture_flux(z, v40, v100, "v.timeRangeStart", "v.timeRangeStop", tail),
+        out.append(t(moisture_flux(f'"{MOISTURE_MEASUREMENT[z]}"', v40, v100, "v.timeRangeStart", "v.timeRangeStop", tail),
                      "AB"[i]))
     return out
 

@@ -15,6 +15,7 @@ class Calibration:
     valid_from: date
     v40: float
     v100: float
+    moisture_voltage_measurement: str
 
 
 @dataclass(frozen=True)
@@ -23,6 +24,10 @@ class Zone:
     moisture_voltage_measurement: str
     soil_temperature_measurement: str | None
     calibrations: tuple[Calibration, ...]
+
+    @property
+    def moisture_voltage_measurements(self) -> list[str]:
+        return sorted({c.moisture_voltage_measurement for c in self.calibrations})
 
 
 def _parse_zone(raw: dict) -> Zone:
@@ -33,6 +38,9 @@ def _parse_zone(raw: dict) -> Zone:
                     valid_from=date.fromisoformat(c["valid_from"]),
                     v40=float(c["v40"]),
                     v100=float(c["v100"]),
+                    moisture_voltage_measurement=c.get(
+                        "moisture_voltage_measurement", raw["moisture_voltage_measurement"]
+                    ),
                 )
                 for c in raw["calibrations"]
             ),
@@ -42,6 +50,8 @@ def _parse_zone(raw: dict) -> Zone:
     if not calibrations:
         raise ValueError(f"zone {raw['name']!r} without calibrations")
     for c in calibrations:
+        if not c.moisture_voltage_measurement:
+            raise ValueError(f"zone {raw['name']!r} has a calibration with an empty moisture_voltage_measurement")
         if c.v100 <= 0 or c.v40 <= c.v100:
             raise ValueError(f"zone {raw['name']!r} has an invalid calibration: v40 must be greater than v100")
     return Zone(
@@ -75,7 +85,7 @@ def voltages_to_percentage(df: pd.DataFrame, zone: Zone) -> pd.Series:
     result = pd.Series(float("nan"), index=df.index)
     bounds = [pd.Timestamp(c.valid_from, tz="UTC") for c in zone.calibrations] + [None]
     for calibration, start, end in zip(zone.calibrations, bounds, bounds[1:]):
-        mask = times >= start
+        mask = (times >= start) & (df["_measurement"] == calibration.moisture_voltage_measurement)
         if end is not None:
             mask &= times < end
         result[mask] = 100.0 - (df.loc[mask, "voltage"] - calibration.v100) * 60.0 / (

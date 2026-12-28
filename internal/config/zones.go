@@ -29,9 +29,10 @@ func (d *Date) UnmarshalJSON(data []byte) error {
 }
 
 type Calibration struct {
-	ValidFrom Date    `json:"valid_from"`
-	V40       float64 `json:"v40"`
-	V100      float64 `json:"v100"`
+	ValidFrom                  Date    `json:"valid_from"`
+	V40                        float64 `json:"v40"`
+	V100                       float64 `json:"v100"`
+	MoistureVoltageMeasurement *string `json:"moisture_voltage_measurement"`
 }
 
 type Zone struct {
@@ -56,6 +57,13 @@ func (z Zone) CalibrationAt(at time.Time) (Calibration, bool) {
 	return current, found
 }
 
+func (z Zone) moistureVoltageMeasurementFor(c Calibration) string {
+	if c.MoistureVoltageMeasurement != nil {
+		return *c.MoistureVoltageMeasurement
+	}
+	return z.MoistureVoltageMeasurement
+}
+
 type Zones []Zone
 
 func (z Zones) Names() []string {
@@ -66,10 +74,14 @@ func (z Zones) Names() []string {
 	return names
 }
 
-func (z Zones) MoistureVoltageMeasurements() map[string]string {
+func (z Zones) MoistureVoltageMeasurements(at time.Time) map[string]string {
 	measurements := make(map[string]string, len(z))
 	for _, zone := range z {
-		measurements[zone.MoistureVoltageMeasurement] = zone.Name
+		calibration, ok := zone.CalibrationAt(at)
+		if !ok {
+			continue
+		}
+		measurements[zone.moistureVoltageMeasurementFor(calibration)] = zone.Name
 	}
 	return measurements
 }
@@ -123,6 +135,9 @@ func (z Zone) validate() error {
 	for _, c := range z.Calibrations {
 		if c.ValidFrom.IsZero() {
 			return fmt.Errorf("zone %q has a calibration without valid_from", z.Name)
+		}
+		if z.moistureVoltageMeasurementFor(c) == "" {
+			return fmt.Errorf("zone %q has a calibration with an empty moisture_voltage_measurement", z.Name)
 		}
 		if c.V100 <= 0 || c.V40 <= c.V100 {
 			return fmt.Errorf("zone %q has an invalid calibration: v40 must be greater than v100", z.Name)

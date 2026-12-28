@@ -46,6 +46,15 @@ def test_manifest_file_loads():
         {"zones": [zone(calibrations=[])]},
         {"zones": [zone(calibrations=[{"valid_from": "2026-04-01", "v40": 1.2, "v100": 1.3}])]},
         {"zones": [zone(), zone()]},
+        {
+            "zones": [
+                zone(
+                    calibrations=[
+                        {"valid_from": "2026-04-01", "v40": 1.5, "v100": 1.3, "moisture_voltage_measurement": ""}
+                    ]
+                )
+            ]
+        },
     ],
 )
 def test_invalid_files(tmp_path, content):
@@ -72,6 +81,7 @@ def test_voltages_use_calibration_valid_at_each_time(tmp_path):
     df = pd.DataFrame(
         {
             "_time": pd.to_datetime(["2026-03-31T12:00:00Z", "2026-06-01T12:00:00Z", "2026-10-01T12:00:00Z"]),
+            "_measurement": "sensor.a_voltage",
             "voltage": [1.3, 1.5, 1.5],
         }
     )
@@ -99,3 +109,34 @@ def test_load_soil_moisture_converts_and_clamps(tmp_path, monkeypatch):
 
     only_b = data_loader.load_soil_moisture_data(zone="b")
     assert list(only_b["zone"]) == ["b"]
+
+
+def test_load_soil_moisture_uses_each_sensor_only_while_its_calibration_is_valid(tmp_path, monkeypatch):
+    replaced = zone(
+        "a",
+        calibrations=[
+            {"valid_from": "2026-04-01", "v40": 1.5, "v100": 1.3},
+            {"valid_from": "2026-09-01", "v40": 1.6, "v100": 1.4, "moisture_voltage_measurement": "sensor.a_new_voltage"},
+        ],
+    )
+    monkeypatch.setenv("ZONES_FILE", write_zones(tmp_path, {"zones": [replaced]}))
+    raw = pd.DataFrame(
+        {
+            "_time": ["2026-08-31T10:00:00Z", "2026-08-31T10:00:00Z", "2026-09-01T10:00:00Z", "2026-09-01T10:00:00Z"],
+            "_measurement": ["sensor.a_voltage", "sensor.a_new_voltage", "sensor.a_voltage", "sensor.a_new_voltage"],
+            "_value": [1.5, 1.4, 1.3, 1.5],
+        }
+    )
+    queries = []
+
+    def query(text, name):
+        queries.append(text)
+        return raw
+
+    monkeypatch.setattr(data_loader, "_query_to_df", query)
+
+    df = data_loader.load_soil_moisture_data()
+
+    assert '["sensor.a_new_voltage", "sensor.a_voltage"]' in queries[0]
+    assert list(df["zone"]) == ["a", "a"]
+    assert list(df["soil_moisture"]) == pytest.approx([40.0, 70.0])

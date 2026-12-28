@@ -58,7 +58,8 @@ func run() error {
 		log.ErrorContext(ctx, "Error loading zones", "err", err)
 		return err
 	}
-	humidityReferences, err := buildHumidityReferences(zones, time.Now())
+	startedAt := time.Now()
+	humidityReferences, err := buildHumidityReferences(zones, startedAt)
 	if err != nil {
 		log.ErrorContext(ctx, "Error building humidity references", "err", err)
 		return err
@@ -109,7 +110,7 @@ func run() error {
 		return err
 	}
 	soilMeasureRepo := influxdb2.NewSoilMeasureRepository(
-		conf.InfluxDBURL, conf.InfluxDBToken, conf.InfluxDBOrg, conf.InfluxDBBucket, zones.MoistureVoltageMeasurements(), tracer,
+		conf.InfluxDBURL, conf.InfluxDBToken, conf.InfluxDBOrg, conf.InfluxDBBucket, zones.MoistureVoltageMeasurements(startedAt), tracer,
 	)
 	waterSystemExecutor, err := watersystem.NewExecutor(
 		ctx, 5*time.Second, tracer, conf.WaterSystemHost, conf.WaterSystemPort, conf.WaterSystemToken, log,

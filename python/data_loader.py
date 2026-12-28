@@ -241,7 +241,7 @@ def load_soil_moisture_data(zone: str | None = None, start: str = "-90d", clip: 
         return empty
 
     query = f'''
-measurements = {_flux_set([z.moisture_voltage_measurement for z in zones])}
+measurements = {_flux_set([m for z in zones for m in z.moisture_voltage_measurements])}
 
 from(bucket: "{INFLUXDB_BUCKET}")
   |> range(start: {start})
@@ -264,7 +264,7 @@ from(bucket: "{INFLUXDB_BUCKET}")
 
     parts = []
     for z in zones:
-        zone_df = df[df["_measurement"] == z.moisture_voltage_measurement].copy()
+        zone_df = df[df["_measurement"].isin(z.moisture_voltage_measurements)].copy()
         if zone_df.empty:
             continue
         zone_df["zone"] = z.name

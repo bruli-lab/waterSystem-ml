@@ -615,7 +615,7 @@
             "type": "influxdb",
             "uid": "dfg2i6c4n4yrke"
           },
-          "query": "v40 = if \"${zone}\" == \"big\" then 1.472 else 1.801\nv100 = if \"${zone}\" == \"big\" then 1.3 else 1.35\n\nfrom(bucket: \"bonsai-data\")\n  |> range(start: -6h)\n  |> filter(fn: (r) => r._measurement == \"sensor.bonsai_${zone}_bonsai_${zone}_soil_moisture_voltage\")\n  |> filter(fn: (r) => r._field == \"value\")\n  |> filter(fn: (r) => r._value >= 0.5 and r._value <= 3.3)\n  |> map(fn: (r) => ({r with _value: 100.0 - (r._value - v100) * 60.0 / (v40 - v100)}))\n  |> aggregateWindow(every: 10m, fn: mean, createEmpty: false)",
+          "query": "v40 = if \"${zone}\" == \"big\" then 1.472 else 1.801\nv100 = if \"${zone}\" == \"big\" then 1.3 else 1.35\nmeasurement = if \"${zone}\" == \"big\" then \"sensor.bonsai_big_bonsai_big_soil_moisture_voltage\" else \"sensor.bonsai_small_bonsai_small_soil_moisture_voltage\"\n\nfrom(bucket: \"bonsai-data\")\n  |> range(start: -6h)\n  |> filter(fn: (r) => r._measurement == measurement)\n  |> filter(fn: (r) => r._field == \"value\")\n  |> filter(fn: (r) => r._value >= 0.5 and r._value <= 3.3)\n  |> map(fn: (r) => ({r with _value: 100.0 - (r._value - v100) * 60.0 / (v40 - v100)}))\n  |> aggregateWindow(every: 10m, fn: mean, createEmpty: false)",
           "refId": "A"
         }
       ],
@@ -698,7 +698,7 @@
             "type": "influxdb",
             "uid": "dfg2i6c4n4yrke"
           },
-          "query": "import \"timezone\"\n\noption location = timezone.location(name: \"Europe/Madrid\")\n\nv40 = if \"${zone}\" == \"big\" then 1.472 else 1.801\nv100 = if \"${zone}\" == \"big\" then 1.3 else 1.35\n\nfrom(bucket: \"bonsai-data\")\n  |> range(start: today())\n  |> filter(fn: (r) => r._measurement == \"sensor.bonsai_${zone}_bonsai_${zone}_soil_moisture_voltage\")\n  |> filter(fn: (r) => r._field == \"value\")\n  |> filter(fn: (r) => r._value >= 0.5 and r._value <= 3.3)\n  |> map(fn: (r) => ({r with _value: 100.0 - (r._value - v100) * 60.0 / (v40 - v100)}))\n  |> min()",
+          "query": "import \"timezone\"\n\noption location = timezone.location(name: \"Europe/Madrid\")\n\nv40 = if \"${zone}\" == \"big\" then 1.472 else 1.801\nv100 = if \"${zone}\" == \"big\" then 1.3 else 1.35\nmeasurement = if \"${zone}\" == \"big\" then \"sensor.bonsai_big_bonsai_big_soil_moisture_voltage\" else \"sensor.bonsai_small_bonsai_small_soil_moisture_voltage\"\n\nfrom(bucket: \"bonsai-data\")\n  |> range(start: today())\n  |> filter(fn: (r) => r._measurement == measurement)\n  |> filter(fn: (r) => r._field == \"value\")\n  |> filter(fn: (r) => r._value >= 0.5 and r._value <= 3.3)\n  |> map(fn: (r) => ({r with _value: 100.0 - (r._value - v100) * 60.0 / (v40 - v100)}))\n  |> min()",
           "refId": "A"
         }
       ],
@@ -780,7 +780,7 @@
             "type": "influxdb",
             "uid": "dfg2i6c4n4yrke"
           },
-          "query": "v40 = if \"${zone}\" == \"big\" then 1.472 else 1.801\nv100 = if \"${zone}\" == \"big\" then 1.3 else 1.35\n\nfrom(bucket: \"bonsai-data\")\n  |> range(start: -24h)\n  |> filter(fn: (r) => r._measurement == \"sensor.bonsai_${zone}_bonsai_${zone}_soil_moisture_voltage\")\n  |> filter(fn: (r) => r._field == \"value\")\n  |> filter(fn: (r) => r._value >= 0.5 and r._value <= 3.3)\n  |> map(fn: (r) => ({r with _value: 100.0 - (r._value - v100) * 60.0 / (v40 - v100)}))\n  |> last()\n  |> map(fn: (r) => ({_time: r._time, _value: float(v: uint(v: now()) - uint(v: r._time)) / 1000000000.0}))",
+          "query": "v40 = if \"${zone}\" == \"big\" then 1.472 else 1.801\nv100 = if \"${zone}\" == \"big\" then 1.3 else 1.35\nmeasurement = if \"${zone}\" == \"big\" then \"sensor.bonsai_big_bonsai_big_soil_moisture_voltage\" else \"sensor.bonsai_small_bonsai_small_soil_moisture_voltage\"\n\nfrom(bucket: \"bonsai-data\")\n  |> range(start: -24h)\n  |> filter(fn: (r) => r._measurement == measurement)\n  |> filter(fn: (r) => r._field == \"value\")\n  |> filter(fn: (r) => r._value >= 0.5 and r._value <= 3.3)\n  |> map(fn: (r) => ({r with _value: 100.0 - (r._value - v100) * 60.0 / (v40 - v100)}))\n  |> last()\n  |> map(fn: (r) => ({_time: r._time, _value: float(v: uint(v: now()) - uint(v: r._time)) / 1000000000.0}))",
           "refId": "A"
         }
       ],
@@ -1183,7 +1183,7 @@
             "type": "influxdb",
             "uid": "dfg2i6c4n4yrke"
           },
-          "query": "v40 = if \"${zone}\" == \"big\" then 1.472 else 1.801\nv100 = if \"${zone}\" == \"big\" then 1.3 else 1.35\n\nfrom(bucket: \"bonsai-data\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"sensor.bonsai_${zone}_bonsai_${zone}_soil_moisture_voltage\")\n  |> filter(fn: (r) => r._field == \"value\")\n  |> filter(fn: (r) => r._value >= 0.5 and r._value <= 3.3)\n  |> map(fn: (r) => ({r with _value: 100.0 - (r._value - v100) * 60.0 / (v40 - v100)}))\n  |> aggregateWindow(every: v.windowPeriod, fn: mean, createEmpty: false)",
+          "query": "v40 = if \"${zone}\" == \"big\" then 1.472 else 1.801\nv100 = if \"${zone}\" == \"big\" then 1.3 else 1.35\nmeasurement = if \"${zone}\" == \"big\" then \"sensor.bonsai_big_bonsai_big_soil_moisture_voltage\" else \"sensor.bonsai_small_bonsai_small_soil_moisture_voltage\"\n\nfrom(bucket: \"bonsai-data\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == measurement)\n  |> filter(fn: (r) => r._field == \"value\")\n  |> filter(fn: (r) => r._value >= 0.5 and r._value <= 3.3)\n  |> map(fn: (r) => ({r with _value: 100.0 - (r._value - v100) * 60.0 / (v40 - v100)}))\n  |> aggregateWindow(every: v.windowPeriod, fn: mean, createEmpty: false)",
           "refId": "A"
         }
       ],
