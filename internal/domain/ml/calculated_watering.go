@@ -22,7 +22,8 @@ const (
 
 	DefaultSecondsOnLowHumidity = 20
 
-	SafetyWateringInterval = 6 * time.Hour
+	SafetyWateringInterval     = 6 * time.Hour
+	ColdSafetyWateringInterval = 72 * time.Hour
 )
 
 type CalculatedWatering struct {
@@ -144,8 +145,18 @@ func (c *CalculatedWatering) safetyWatering(zh *ZoneHumidity, reason, cause stri
 		return
 	}
 	if !c.ambient.IsHot() {
-		c.skipSafetyWatering(zh, reason, cause+", not hot enough for a safety watering")
-		return
+		if reason == PredictionErrorReason {
+			c.skipSafetyWatering(zh, reason, cause+", not hot enough for a safety watering")
+			return
+		}
+		if ex, ok := c.executions[zh.Zone()]; ok && c.timeFunc().Sub(ex.ExecutionTime()) < ColdSafetyWateringInterval {
+			c.skipSafetyWatering(zh, reason, cause+", not hot and watered less than 72h ago")
+			return
+		}
+		if c.isNightRange() {
+			c.skipSafetyWatering(zh, reason, cause+", not hot, waiting for daytime")
+			return
+		}
 	}
 	decision := cause + ", safety watering"
 	c.Record(NewWateringRequestedEvent(

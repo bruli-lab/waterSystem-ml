@@ -504,6 +504,98 @@ func TestNewCalculatedWatering(t *testing.T) {
 	}
 }
 
+func TestNewCalculatedWatering_SafetyWateringWithoutHeat(t *testing.T) {
+	t.Parallel()
+
+	executedAgo := func(now func() time.Time, ago time.Duration) ml.Executions {
+		return ml.Executions{bonsaiBigZone: ptr.FromPointer(ml.NewExecution(bonsaiBigZone, now().Add(-ago)))}
+	}
+
+	tests := []struct {
+		name             string
+		timeFunc         func() time.Time
+		exec             ml.Executions
+		zoneHumidity     *ml.ZoneHumidity
+		expectedWatering bool
+		expectedReason   string
+		expectedDecision string
+	}{
+		{
+			name:             "without recent soil measure and 72h without watering, then it requests a safety watering",
+			timeFunc:         dayTimeFunc,
+			exec:             executedAgo(dayTimeFunc, 72*time.Hour),
+			zoneHumidity:     ml.NewUnmeasuredZoneHumidity(bonsaiBigZone, humidityRef()),
+			expectedWatering: true,
+			expectedReason:   ml.SoilMeasureUnavailableReason,
+			expectedDecision: "no recent soil moisture reading, safety watering",
+		},
+		{
+			name:             "without recent soil measure and a watering less than 72h ago, then it skips the zone",
+			timeFunc:         dayTimeFunc,
+			exec:             executedAgo(dayTimeFunc, 72*time.Hour-time.Minute),
+			zoneHumidity:     ml.NewUnmeasuredZoneHumidity(bonsaiBigZone, humidityRef()),
+			expectedReason:   ml.SoilMeasureUnavailableReason,
+			expectedDecision: "no recent soil moisture reading, not hot and watered less than 72h ago",
+		},
+		{
+			name:             "without recent soil measure and no execution history, then it requests a safety watering",
+			timeFunc:         dayTimeFunc,
+			exec:             ml.Executions{},
+			zoneHumidity:     ml.NewUnmeasuredZoneHumidity(bonsaiBigZone, humidityRef()),
+			expectedWatering: true,
+			expectedReason:   ml.SoilMeasureUnavailableReason,
+			expectedDecision: "no recent soil moisture reading, safety watering",
+		},
+		{
+			name:             "with an out of range reading and 72h without watering, then it requests a safety watering",
+			timeFunc:         dayTimeFunc,
+			exec:             executedAgo(dayTimeFunc, 72*time.Hour),
+			zoneHumidity:     zoneHumidity(bonsaiBigZone, outOfRange),
+			expectedWatering: true,
+			expectedReason:   ml.SoilMeasureSuspiciousReason,
+			expectedDecision: "soil moisture reading out of range, safety watering",
+		},
+		{
+			name:             "at night and 72h without watering, then it waits for daytime",
+			timeFunc:         nightTimeFunc,
+			exec:             executedAgo(nightTimeFunc, 72*time.Hour),
+			zoneHumidity:     ml.NewUnmeasuredZoneHumidity(bonsaiBigZone, humidityRef()),
+			expectedReason:   ml.SoilMeasureUnavailableReason,
+			expectedDecision: "no recent soil moisture reading, not hot, waiting for daytime",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(`Given a CalculatedWatering struct and no hot weather,
+		when it is built `+tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			got := ml.NewCalculatedWatering(
+				false,
+				true,
+				tt.timeFunc,
+				tt.exec,
+				[]*ml.ZoneHumidity{tt.zoneHumidity},
+				nil,
+				ml.NewAmbientTemperature(new(10.0), nil),
+			)
+
+			require.True(t, got.Calculated())
+			events := got.Events()
+			require.Len(t, events, 1)
+			if tt.expectedWatering {
+				requireEvent(t, events[0], &ml.WateringRequestedEvent{}, tt.expectedReason)
+				ev := events[0].(*ml.WateringRequestedEvent)
+				require.InDelta(t, ml.DefaultSecondsOnLowHumidity, ev.Seconds, 0)
+				require.Equal(t, tt.expectedDecision, *ev.DecisionReason)
+				return
+			}
+			requireEvent(t, events[0], &ml.WateringZoneSkippedEvent{}, tt.expectedReason)
+			require.Equal(t, tt.expectedDecision, *events[0].(*ml.WateringZoneSkippedEvent).DecisionReason)
+		})
+	}
+}
+
 func TestCalculatedWatering_FromPrediction(t *testing.T) {
 	t.Parallel()
 
