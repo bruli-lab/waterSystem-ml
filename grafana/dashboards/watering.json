@@ -420,7 +420,7 @@
             "type": "influxdb",
             "uid": "dfg2i6c4n4yrke"
           },
-          "query": "import \"timezone\"\n\noption location = timezone.location(name: \"Europe/Madrid\")\n\nfrom(bucket: \"bonsai-data\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"logs\")\n  |> filter(fn: (r) => r._field == \"seconds\")\n  |> group(columns: [\"zone\"])\n  |> aggregateWindow(every: 1d, fn: sum, createEmpty: true, timeSrc: \"_start\")\n  |> fill(column: \"_value\", value: 0.0)\n  |> group()\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"zone\"], valueColumn: \"_value\")\n",
+          "query": "import \"timezone\"\n\noption location = timezone.location(name: \"Europe/Madrid\")\n\nfrom(bucket: \"bonsai-data\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"logs\")\n  |> filter(fn: (r) => r._field == \"seconds\")\n  |> group(columns: [\"zone\"])\n  |> aggregateWindow(every: 1d, fn: sum, createEmpty: true, timeSrc: \"_start\")\n  |> toFloat()\n  |> fill(column: \"_value\", value: 0.0)\n  |> group()\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"zone\"], valueColumn: \"_value\")\n",
           "refId": "A"
         }
       ],

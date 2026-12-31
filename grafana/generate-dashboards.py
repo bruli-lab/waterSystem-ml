@@ -423,6 +423,7 @@ def watering_dashboard():
     p.append(barchart("Watering seconds per day", (0, y, 12, 8),
                       [t(TZ + logs + '  |> group(columns: ["zone"])\n'
                          '  |> aggregateWindow(every: 1d, fn: sum, createEmpty: true, timeSrc: "_start")\n'
+                         '  |> toFloat()\n'
                          '  |> fill(column: "_value", value: 0.0)\n' + pivot)],
                       unit="s", rotation=-45,
                       description="Total seconds of water per zone and day (proxy of the volume)."))
