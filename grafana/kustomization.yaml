@@ -1,0 +1,27 @@
+---
+# ArgoCD deploys the dashboards through manifests/kustomization.yaml, and the
+# Grafana sidecar loads every ConfigMap that has this label. Without a hash in
+# the name, a change updates the ConfigMap instead of replacing it.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: watersystem-ml
+
+configMapGenerator:
+  - name: grafana-dashboard-bonsais-now
+    files:
+      - dashboards/bonsais-now.json
+  - name: grafana-dashboard-shadow-mode
+    files:
+      - dashboards/shadow-mode.json
+  - name: grafana-dashboard-watering
+    files:
+      - dashboards/watering.json
+  - name: grafana-dashboard-weather
+    files:
+      - dashboards/weather.json
+
+generatorOptions:
+  disableNameSuffixHash: true
+  labels:
+    grafana_dashboard: "1"

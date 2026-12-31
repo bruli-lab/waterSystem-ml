@@ -163,7 +163,7 @@ The service picks the current calibration and sensor on startup, so restart it o
 
 ## Dashboards
 
-The Grafana dashboards are in [`grafana/dashboards`](grafana/dashboards) and are imported by hand. Except for `shadow-mode.json`, they are generated:
+The Grafana dashboards are in [`grafana/dashboards`](grafana/dashboards). ArgoCD deploys them as ConfigMaps ([`grafana/kustomization.yaml`](grafana/kustomization.yaml)) and Grafana loads them, so they cannot be saved from its web interface. Except for `shadow-mode.json`, they are generated:
 
 ```bash
 python3 grafana/generate-dashboards.py
